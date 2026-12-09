@@ -67,3 +67,17 @@ export function isColorHexDark(hex: string): boolean {
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return luminance < 0.55;
 }
+
+export function sanitizeImageUrl(url: string): string {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return '';
+  if (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('/') ||
+    /^data:image\/(jpeg|jpg|png|webp|gif);base64,/i.test(trimmed)
+  ) {
+    return trimmed;
+  }
+  return '';
+}

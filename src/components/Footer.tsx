@@ -63,10 +63,13 @@ export const Footer: React.FC<FooterProps> = ({
           
           {/* Brand Info */}
           <div className="md:col-span-6 space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="w-7 h-7 rounded-lg bg-stone-900 text-amber-400 font-brand font-black text-base flex items-center justify-center tracking-tighter border border-stone-700">
-                MK
-              </span>
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/assets/aistudio/image_3b6c767e.png"
+                alt="MKOutfit লোগো"
+                className="w-10 h-10 rounded-lg object-cover bg-black border border-stone-800 shrink-0"
+                referrerPolicy="no-referrer"
+              />
               <span className="text-lg font-brand font-black tracking-tight text-white">
                 MKOutfit
               </span>

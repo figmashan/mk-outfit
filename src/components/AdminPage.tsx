@@ -7,7 +7,6 @@ import {
   Image as ImageIcon,
   Link as LinkIcon,
   LogOut,
-  Shield,
   Package,
   FolderOpen,
   UserPlus,
@@ -22,10 +21,15 @@ import {
   Lock,
 } from 'lucide-react';
 import { signInWithPopup, signOut, User } from 'firebase/auth';
-import { auth, googleProvider, BOOTSTRAP_ADMIN_EMAIL } from '../lib/firebase';
+import { auth, googleProvider, BOOTSTRAP_ADMIN_EMAIL, isFirebaseConfigured } from '../lib/firebase';
 import { AdminUserRecord, CategoryItem, Product, ProductColor } from '../types';
 import { AVAILABLE_SIZES, COMMON_COLORS } from '../data/products';
-import { BUILTIN_PRODUCT_IMAGES, compressImageFile, isColorHexDark } from '../utils/imageHelper';
+import {
+  BUILTIN_PRODUCT_IMAGES,
+  compressImageFile,
+  isColorHexDark,
+  sanitizeImageUrl,
+} from '../utils/imageHelper';
 import {
   fetchAdminCatalog,
   seedStarterCatalog,
@@ -327,8 +331,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       showMessage('error', 'সঠিক বিক্রয় মূল্য লিখুন।');
       return;
     }
-    if (!pImage.trim()) {
-      showMessage('error', 'পণ্যের একটি ছবি দিন।');
+    if (!sanitizeImageUrl(pImage)) {
+      showMessage('error', 'সঠিক ছবির লিংক বা আপলোডকৃত ছবি দিন (https:// বা আপলোড)।');
       return;
     }
 
@@ -543,9 +547,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       <header className="bg-stone-900 text-white border-b border-stone-800 sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-400 text-stone-950 flex items-center justify-center font-black shrink-0">
-              <Shield className="w-5 h-5" />
-            </div>
+            <img
+              src="/assets/aistudio/image_3b6c767e.png"
+              alt="MKOutfit লোগো"
+              className="w-10 h-10 rounded-xl object-cover bg-black border border-stone-700 shrink-0"
+              referrerPolicy="no-referrer"
+            />
             <div>
               <h1 className="text-sm sm:text-base font-bold leading-tight">
                 MKOutfit অ্যাডমিন প্যানেল
@@ -601,7 +608,21 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
       {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
-        {authLoading ? (
+        {!isFirebaseConfigured ? (
+          <div className="max-w-md mx-auto mt-8 bg-white rounded-2xl border border-amber-200 shadow-sm p-7 text-center space-y-3">
+            <h2 className="text-lg font-black text-stone-900">Firebase কনফিগার করা হয়নি</h2>
+            <p className="text-xs text-stone-600 leading-relaxed">
+              হোস্টিং প্ল্যাটফর্মে <code className="font-mono bg-stone-100 px-1 rounded">VITE_FIREBASE_*</code> এনভায়রনমেন্ট ভেরিয়েবল সেট করুন।
+            </p>
+            <button
+              type="button"
+              onClick={onBackToStore}
+              className="text-xs font-semibold text-stone-600 hover:text-stone-900 underline underline-offset-2"
+            >
+              স্টোরফ্রন্টে ফিরে যান
+            </button>
+          </div>
+        ) : authLoading ? (
           <div className="py-24 flex flex-col items-center justify-center text-stone-500 gap-3">
             <Loader2 className="w-8 h-8 animate-spin text-stone-800" />
             <p className="text-sm font-semibold">যাচাই করা হচ্ছে...</p>

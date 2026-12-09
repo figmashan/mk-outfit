@@ -31,11 +31,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               onSelectCategory('all');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="flex items-center gap-2 group whitespace-nowrap shrink-0"
+            className="flex items-center gap-2.5 group whitespace-nowrap shrink-0"
           >
-            <span className="w-8 h-8 rounded-lg bg-stone-900 text-amber-400 font-brand font-black text-lg flex items-center justify-center tracking-tighter">
-              MK
-            </span>
+            <img
+              src="/assets/aistudio/image_3b6c767e.png"
+              alt="MKOutfit লোগো"
+              className="w-10 h-10 rounded-lg object-cover bg-black border border-stone-800 shrink-0"
+              referrerPolicy="no-referrer"
+            />
             <span className="text-xl font-brand font-black tracking-tight text-stone-950">
               MKOutfit
             </span>

@@ -16,6 +16,7 @@ import {
 import { User } from 'firebase/auth';
 import {
   db,
+  isFirebaseConfigured,
   BOOTSTRAP_ADMIN_EMAIL,
   emailToAdminKey,
   handleFirestoreError,
@@ -23,6 +24,7 @@ import {
 } from '../lib/firebase';
 import { AdminUserRecord, CategoryItem, Product, ProductColor } from '../types';
 import { DEFAULT_CATEGORIES, PRODUCTS } from '../data/products';
+import { sanitizeImageUrl } from '../utils/imageHelper';
 
 export interface PublicCatalogResult {
   categories: CategoryItem[];
@@ -115,6 +117,13 @@ export async function checkIsAdmin(user: User | null): Promise<boolean> {
 }
 
 export async function fetchPublicCatalog(): Promise<PublicCatalogResult> {
+  if (!isFirebaseConfigured) {
+    return {
+      categories: DEFAULT_CATEGORIES,
+      products: PRODUCTS,
+      isSeeded: false,
+    };
+  }
   try {
     const settingsSnap = await getDoc(doc(db, 'settings', 'catalog'));
     const isSeeded = settingsSnap.exists() && settingsSnap.data()?.seeded === true;
@@ -339,7 +348,7 @@ export async function saveProduct(
     originalPrice: safeOriginalPrice,
     gsm: safeGsm,
     fabricBn: data.fabricBn.trim().slice(0, 150) || '১০০% সুতি',
-    image: data.image.trim().slice(0, 250000),
+    image: sanitizeImageUrl(data.image).slice(0, 250000),
     colors: safeColors,
     sizes: safeSizes.length > 0 ? safeSizes : ['M', 'L', 'XL'],
     featuresBn: safeFeatures,

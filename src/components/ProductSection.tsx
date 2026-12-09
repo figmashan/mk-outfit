@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { ShoppingBag, Zap, Check, MessageCircle, Loader2 } from 'lucide-react';
-import { CategoryItem, Product, ProductCategory, ProductColor } from '../types';
+import { CategoryItem, Product, ProductColor, ProductCategory } from '../types';
 import { generateQuickWhatsAppProductOrder } from '../utils/whatsapp';
+import { sanitizeImageUrl } from '../utils/imageHelper';
 
 interface ProductSectionProps {
   products: Product[];
@@ -190,9 +191,9 @@ export const ProductSection: React.FC<ProductSectionProps> = ({
                 >
                   {/* Product Image */}
                   <div className="relative bg-stone-100 aspect-4/3 overflow-hidden">
-                    {product.image && !brokenImages[product.id] ? (
+                    {sanitizeImageUrl(product.image) && !brokenImages[product.id] ? (
                       <img
-                        src={product.image}
+                        src={sanitizeImageUrl(product.image)}
                         alt={product.nameBn}
                         className="w-full h-full object-cover object-center"
                         referrerPolicy="no-referrer"
