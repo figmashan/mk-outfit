@@ -1,34 +1,51 @@
-export type ProductCategory = 'all' | 'ganji' | 'tshirt' | 'polo';
+export type ProductCategory = string;
 
 export interface ProductColor {
   id: string;
   nameBn: string;
-  nameEn: string;
+  nameEn?: string;
   hex: string;
   isDark?: boolean;
 }
 
+export interface CategoryItem {
+  id: string;
+  nameBn: string;
+  nameEn?: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
 export interface Product {
   id: string;
-  category: 'ganji' | 'tshirt' | 'polo';
+  category: string;
   nameBn: string;
-  nameEn: string;
+  nameEn?: string;
   taglineBn: string;
+  descriptionBn?: string;
   basePrice: number;
   originalPrice: number;
   gsm: number;
   fabricBn: string;
   image: string;
   colors: ProductColor[];
-  sizes: ('M' | 'L' | 'XL' | 'XXL')[];
-  featuresBn: string[];
+  sizes: string[];
+  featuresBn?: string[];
+  isActive?: boolean;
+}
+
+export interface AdminUserRecord {
+  id: string;
+  email: string;
+  displayName?: string;
+  addedBy: string;
 }
 
 export interface CartItem {
   id: string;
   productId: string;
   titleBn: string;
-  category: 'ganji' | 'tshirt' | 'polo';
+  category: string;
   selectedSize: string;
   selectedColor: ProductColor;
   unitPrice: number;

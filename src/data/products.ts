@@ -1,4 +1,4 @@
-import { Product, ProductColor } from '../types';
+import { CategoryItem, Product, ProductColor } from '../types';
 import crewneckTshirtImg from '../assets/images/product_crewneck_tshirt_1793952578710.jpg';
 import poloShirtImg from '../assets/images/product_polo_shirt_1793952576536.jpg';
 import cottonGanjiImg from '../assets/images/product_cotton_ganji_1793952578036.jpg';
@@ -14,6 +14,14 @@ export const COMMON_COLORS: Record<string, ProductColor> = {
   royalBlue: { id: 'royalBlue', nameBn: 'রয়েল ব্লু', nameEn: 'Royal Blue', hex: '#1d4ed8', isDark: true },
 };
 
+export const AVAILABLE_SIZES = ['S', 'M', 'L', 'XL', 'XXL', '3XL'];
+
+export const DEFAULT_CATEGORIES: CategoryItem[] = [
+  { id: 'tshirt', nameBn: 'টি-শার্ট', nameEn: 'T-Shirt', sortOrder: 1, isActive: true },
+  { id: 'polo', nameBn: 'পোলো শার্ট', nameEn: 'Polo Shirt', sortOrder: 2, isActive: true },
+  { id: 'ganji', nameBn: 'গেঞ্জি', nameEn: 'Ganji / Vest', sortOrder: 3, isActive: true },
+];
+
 export const PRODUCTS: Product[] = [
   {
     id: 'mk-tshirt-heavyweight',
@@ -21,6 +29,7 @@ export const PRODUCTS: Product[] = [
     nameBn: 'প্রিমিয়াম ১০০% কটন টি-শার্ট',
     nameEn: 'Premium Crewneck T-Shirt',
     taglineBn: '১৯০+ GSM এনজাইম ওয়াশড নিখুঁত ফিনিশিং ও আরামদায়ক ফিটিং',
+    descriptionBn: 'উন্নত মানের ১০০% সুতি কাপড় ও এনজাইম ওয়াশ করা, যা বারবার ধোয়ার পরেও রঙ অটুট রাখে।',
     basePrice: 380,
     originalPrice: 500,
     gsm: 190,
@@ -39,6 +48,7 @@ export const PRODUCTS: Product[] = [
       'রং ওঠার কোনো ভয় নেই',
       '১x১ রিবড লাইক্রা কলার যা ঢিলে হয় না',
     ],
+    isActive: true,
   },
   {
     id: 'mk-polo-pique-classic',
@@ -46,6 +56,7 @@ export const PRODUCTS: Product[] = [
     nameBn: 'লাক্সারি পিক হ্যানিকম্ব পোলো শার্ট',
     nameEn: 'Luxury Honeycomb Polo Shirt',
     taglineBn: '২২০ GSM প্রিমিয়াম ম্যাটি ফেব্রিক ও উডেন বাটন ডিটেইলিং',
+    descriptionBn: 'ক্যাজুয়াল ও অফিসিয়াল ব্যবহারের জন্য মানানসই প্রিমিয়াম পিক ম্যাটি পোলো শার্ট।',
     basePrice: 590,
     originalPrice: 750,
     gsm: 220,
@@ -64,6 +75,7 @@ export const PRODUCTS: Product[] = [
       'প্রাকৃতিক টেকসই কাঠের বাটন',
       'অফিস, ক্যাজুয়াল ও আড্ডার উপযোগী',
     ],
+    isActive: true,
   },
   {
     id: 'mk-ganji-classic',
@@ -71,6 +83,7 @@ export const PRODUCTS: Product[] = [
     nameBn: '১০০% কম্বড কটন রিবড গেঞ্জি',
     nameEn: 'Combed Cotton Ribbed Vest (Ganji)',
     taglineBn: 'শ্বাসপ্রশ্বাসযোগ্য, ঘাম-শোষক ও চরম আরামদায়ক ফিটিং',
+    descriptionBn: 'গরমে আরামদায়ক ও ঘাম শোষক ১০০% কম্বড কটন রিবড গেঞ্জি।',
     basePrice: 190,
     originalPrice: 260,
     gsm: 160,
@@ -88,6 +101,7 @@ export const PRODUCTS: Product[] = [
       'ঘাম দ্রুত শোষন করে ও শরীরে আরাম দেয়',
       'ডাবল স্টিচড নিখুঁত পাইপিং',
     ],
+    isActive: true,
   },
   {
     id: 'mk-tshirt-dropshoulder',
@@ -95,6 +109,7 @@ export const PRODUCTS: Product[] = [
     nameBn: 'ট্রেন্ডি ড্রপ-শোল্ডার টি-শার্ট',
     nameEn: 'Oversized Drop Shoulder Cotton Tee',
     taglineBn: '২১০ GSM স্ট্রিটওয়্যার কমফোর্ট ও রিলাক্সড ফিট',
+    descriptionBn: 'তরুণদের পছন্দের আধুনিক ড্রপ-শোল্ডার ওভারসাইজড কাট টি-শার্ট।',
     basePrice: 450,
     originalPrice: 590,
     gsm: 210,
@@ -112,6 +127,7 @@ export const PRODUCTS: Product[] = [
       'মডার্ন ওভারসাইজড ট্রেন্ডি ড্রপ ফিট',
       'প্রি-শ্রিঙ্ক ওয়াশড ফেব্রিক',
     ],
+    isActive: true,
   },
   {
     id: 'mk-polo-contrast-collar',
@@ -119,6 +135,7 @@ export const PRODUCTS: Product[] = [
     nameBn: 'টিপড কলার এক্সিকিউটিভ পোলো',
     nameEn: 'Executive Tipped Collar Premium Polo',
     taglineBn: 'কলার ও হাতার মুখে কনট্রাস্ট ডাবল টিপিং ডিজাইন',
+    descriptionBn: 'কলার ও স্লিভ কাফে কনট্রাস্ট বর্ডার যুক্ত অভিজাত ম্যাটি পোলো শার্ট।',
     basePrice: 650,
     originalPrice: 820,
     gsm: 230,
@@ -136,6 +153,7 @@ export const PRODUCTS: Product[] = [
       'কনট্রাস্ট টিপড কলার ও স্লিভ কাফ',
       'অভিজাত ও ফরমাল লুক',
     ],
+    isActive: true,
   },
   {
     id: 'mk-ganji-athletic',
@@ -143,6 +161,7 @@ export const PRODUCTS: Product[] = [
     nameBn: 'স্পোর্টস জিম ও অ্যাথলেটিক গেঞ্জি',
     nameEn: 'Athletic Muscle Ribbed Tank',
     taglineBn: 'জিম ও ওয়ার্কআউটের জন্য সর্বোচ্চ স্ট্রেচেবল কমফোর্ট',
+    descriptionBn: 'জিম, দৌড় এবং খেলাধুলার উপযোগী স্ট্রেচেবল রিবড গেঞ্জি।',
     basePrice: 220,
     originalPrice: 290,
     gsm: 175,
@@ -160,6 +179,7 @@ export const PRODUCTS: Product[] = [
       'অ্যাথলেটিক ডিপ কাট ডিজাইন',
       'ওয়ার্কআউট ও রানিংয়ের জন্য সেরা',
     ],
+    isActive: true,
   },
 ];
 

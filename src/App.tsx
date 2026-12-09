@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { ProductSection } from './components/ProductSection';
@@ -7,12 +8,30 @@ import { CheckoutModal } from './components/CheckoutModal';
 import { OrderSuccessModal } from './components/OrderSuccessModal';
 import { FloatingWhatsAppButton } from './components/FloatingWhatsAppButton';
 import { Footer } from './components/Footer';
-import { PRODUCTS, WHATSAPP_NUMBER } from './data/products';
-import { Product, ProductCategory, ProductColor, CartItem, CustomerOrder } from './types';
+import { AdminPage } from './components/AdminPage';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { DEFAULT_CATEGORIES, PRODUCTS, WHATSAPP_NUMBER, HOTLINE_NUMBER } from './data/products';
+import { CategoryItem, Product, ProductCategory, ProductColor, CartItem, CustomerOrder } from './types';
+import { auth } from './lib/firebase';
+import { checkIsAdmin, fetchPublicCatalog } from './services/catalogService';
 import { MessageCircle, ShieldCheck, Truck, RefreshCw } from 'lucide-react';
 
-export default function App() {
+function isAdminPath(pathname: string): boolean {
+  const clean = pathname.replace(/\/+$/, '');
+  return clean === '/admin';
+}
+
+function MainApp() {
+  const [currentPath, setCurrentPath] = useState<string>(() => window.location.pathname);
   const [activeCategory, setActiveCategory] = useState<ProductCategory>('all');
+  const [categories, setCategories] = useState<CategoryItem[]>(DEFAULT_CATEGORIES);
+  const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+
+  // Firebase Auth & Admin state
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   // Cart state persisted to localStorage
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -29,6 +48,62 @@ export default function App() {
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [lastPlacedOrder, setLastPlacedOrder] = useState<CustomerOrder | null>(null);
 
+  useEffect(() => {
+    const handlePopState = () => setCurrentPath(window.location.pathname);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const navigateTo = (path: string) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+      setCurrentPath(path);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const loadCatalog = useCallback(async () => {
+    setCatalogLoading(true);
+    try {
+      const res = await fetchPublicCatalog();
+      setCategories(res.categories);
+      setProducts(res.products);
+    } catch (error) {
+      console.error('Failed to load catalog from Firestore, keeping fallback:', error);
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
+
+  useEffect(() => {
+    let latestCheckId = 0;
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      const checkId = ++latestCheckId;
+      setAuthLoading(true);
+      setUser(currentUser);
+      if (currentUser) {
+        try {
+          const adminStatus = await checkIsAdmin(currentUser);
+          if (checkId !== latestCheckId) return;
+          setIsAdmin(adminStatus);
+        } catch {
+          if (checkId !== latestCheckId) return;
+          setIsAdmin(false);
+        }
+      } else {
+        setIsAdmin(false);
+      }
+      if (checkId === latestCheckId) {
+        setAuthLoading(false);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
   // Persist cart
   useEffect(() => {
     try {
@@ -37,6 +112,19 @@ export default function App() {
       console.error('Failed to save cart to localStorage', e);
     }
   }, [cart]);
+
+  // Dedicated /admin route view
+  if (isAdminPath(currentPath)) {
+    return (
+      <AdminPage
+        user={user}
+        isAdmin={isAdmin}
+        authLoading={authLoading}
+        onCatalogUpdated={loadCatalog}
+        onBackToStore={() => navigateTo('/')}
+      />
+    );
+  }
 
   // Handlers
   const handleAddToCart = (
@@ -83,7 +171,6 @@ export default function App() {
     color: ProductColor,
     quantity: number
   ) => {
-    // Add item and immediately open checkout modal!
     handleAddToCart(product, size, color, quantity);
     setIsCheckoutOpen(true);
   };
@@ -151,36 +238,37 @@ export default function App() {
               className="text-amber-400 hover:text-amber-300 flex items-center gap-1 font-bold"
             >
               <MessageCircle className="w-3.5 h-3.5" />
-              <span>WhatsApp: 01700-000000</span>
+              <span>WhatsApp: {HOTLINE_NUMBER}</span>
             </a>
           </div>
         </div>
       </div>
 
-      {/* Main Top Navigation */}
+      {/* Main Top Navigation (Zero Admin Links) */}
       <Navbar
         cartCount={totalCartCount}
+        categories={categories}
         onOpenCart={() => setIsCartOpen(true)}
         onSelectCategory={handleSelectCategory}
       />
 
       <main className="flex-1">
-        {/* Simplified Hero Section */}
         <Hero
+          categories={categories}
           onScrollToCatalog={handleScrollToCatalog}
           onSelectCategory={handleSelectCategory}
         />
 
-        {/* User-Friendly Product Catalog */}
         <ProductSection
-          products={PRODUCTS}
+          products={products}
+          categories={categories}
+          loading={catalogLoading}
           activeCategory={activeCategory}
           onSelectCategory={setActiveCategory}
           onAddToCart={handleAddToCart}
           onBuyNow={handleBuyNow}
         />
 
-        {/* Simple Trust Assurance Banner */}
         <section className="py-12 bg-white border-t border-stone-200">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-4">
             <h3 className="text-xl sm:text-2xl font-bold text-stone-900">
@@ -208,13 +296,14 @@ export default function App() {
         </section>
       </main>
 
-      {/* Footer */}
-      <Footer onSelectCategory={handleSelectCategory} />
+      {/* Footer (Zero Admin Links) */}
+      <Footer
+        categories={categories}
+        onSelectCategory={handleSelectCategory}
+      />
 
-      {/* Floating WhatsApp Action Button */}
       <FloatingWhatsAppButton />
 
-      {/* Cart Slide-Over Drawer */}
       <CartDrawer
         isOpen={isCartOpen}
         onClose={() => setIsCartOpen(false)}
@@ -225,7 +314,6 @@ export default function App() {
         onExploreProducts={handleScrollToCatalog}
       />
 
-      {/* Simplified 1-Page Checkout Modal */}
       <CheckoutModal
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
@@ -233,12 +321,19 @@ export default function App() {
         onOrderSuccess={handleOrderSuccess}
       />
 
-      {/* Order Success Digital Receipt Modal */}
       <OrderSuccessModal
         order={lastPlacedOrder}
         onClose={() => setLastPlacedOrder(null)}
       />
 
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <MainApp />
+    </ErrorBoundary>
   );
 }

@@ -1,12 +1,17 @@
 import React from 'react';
 import { Phone, MessageCircle, MapPin, ShieldCheck, RefreshCw, Truck } from 'lucide-react';
 import { WHATSAPP_NUMBER, HOTLINE_NUMBER } from '../data/products';
+import { CategoryItem } from '../types';
 
 interface FooterProps {
-  onSelectCategory: (category: 'all' | 'ganji' | 'tshirt' | 'polo') => void;
+  categories: CategoryItem[];
+  onSelectCategory: (category: string) => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onSelectCategory }) => {
+export const Footer: React.FC<FooterProps> = ({
+  categories,
+  onSelectCategory,
+}) => {
   return (
     <footer className="bg-stone-950 text-stone-300 border-t border-stone-800">
       {/* 3 Value Pillars */}
@@ -67,7 +72,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectCategory }) => {
               </span>
             </div>
             <p className="text-xs text-stone-400 leading-relaxed max-w-sm">
-              MKOutfit - প্রিমিয়াম কোয়ালিটির ১০০% কটন গেঞ্জি, টি-শার্ট ও পোলো শার্টের অনলাইন শপ। সহজে পছন্দের সাইজ ও কালার সিলেক্ট করে সরাসরি হোম ডেলিভারিতে অর্ডার করুন।
+              প্রিমিয়াম কোয়ালিটির ১০০% কটন গেঞ্জি, টি-শার্ট ও পোলো শার্টের নির্ভরযোগ্য অনলাইন শপ। পছন্দের সাইজ ও রঙ বেছে নিয়ে নিশ্চিন্তে হোম ডেলিভারিতে অর্ডার করুন।
             </p>
             <div className="text-xs text-stone-400 space-y-1 pt-1">
               <p className="flex items-center gap-2">
@@ -91,30 +96,16 @@ export const Footer: React.FC<FooterProps> = ({ onSelectCategory }) => {
               ক্যাটাগরি
             </h4>
             <ul className="space-y-1.5 text-xs text-stone-400">
-              <li>
-                <button
-                  onClick={() => onSelectCategory('tshirt')}
-                  className="hover:text-amber-400 transition-colors text-left"
-                >
-                  টি-শার্ট কালেকশন
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => onSelectCategory('polo')}
-                  className="hover:text-amber-400 transition-colors text-left"
-                >
-                  পোলো শার্ট কালেকশন
-                </button>
-              </li>
-              <li>
-                <button
-                  onClick={() => onSelectCategory('ganji')}
-                  className="hover:text-amber-400 transition-colors text-left"
-                >
-                  কম্বড কটন গেঞ্জি
-                </button>
-              </li>
+              {categories.map((cat) => (
+                <li key={cat.id}>
+                  <button
+                    onClick={() => onSelectCategory(cat.id)}
+                    className="hover:text-amber-400 transition-colors text-left"
+                  >
+                    {cat.nameBn}
+                  </button>
+                </li>
+              ))}
             </ul>
           </div>
 
@@ -124,7 +115,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectCategory }) => {
               অর্ডার ও ডেলিভারি
             </h4>
             <ul className="space-y-1.5 text-xs text-stone-400">
-              <li>ক্যাশ অন ডেলিভারি সুবিধা</li>
+              <li>সারা দেশে ক্যাশ অন ডেলিভারি</li>
               <li>ঢাকা সিটি: ৳৭০ (২৪-৪৮ ঘণ্টা)</li>
               <li>ঢাকার বাইরে: ৳১৩০ (২-৩ দিন)</li>
               <li>
@@ -135,7 +126,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectCategory }) => {
                   className="text-emerald-400 hover:underline flex items-center gap-1"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
-                  <span>হোয়াটসঅ্যাপে হেল্পলাইন</span>
+                  <span>হোয়াটসঅ্যাপ সাপোর্ট</span>
                 </a>
               </li>
             </ul>
@@ -146,7 +137,7 @@ export const Footer: React.FC<FooterProps> = ({ onSelectCategory }) => {
         {/* Bottom Bar */}
         <div className="mt-8 pt-5 border-t border-stone-800/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500">
           <p>© {new Date().getFullYear()} MKOutfit. সর্বস্বত্ব সংরক্ষিত।</p>
-          <p>মেইড ইন বাংলাদেশ 🇧🇩</p>
+          <p>মেইড ইন বাংলাদেশ</p>
         </div>
 
       </div>

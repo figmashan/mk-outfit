@@ -1,14 +1,17 @@
 import React from 'react';
 import { ArrowDown, ShieldCheck, Truck, RefreshCw, PhoneCall } from 'lucide-react';
 import { HOTLINE_NUMBER } from '../data/products';
+import { CategoryItem } from '../types';
 import heroApparelImg from '../assets/images/hero_apparel_collection_1793952576639.jpg';
 
 interface HeroProps {
+  categories: CategoryItem[];
   onScrollToCatalog: () => void;
-  onSelectCategory: (category: 'all' | 'ganji' | 'tshirt' | 'polo') => void;
+  onSelectCategory: (category: string) => void;
 }
 
 export const Hero: React.FC<HeroProps> = ({
+  categories,
   onScrollToCatalog,
   onSelectCategory,
 }) => {
@@ -34,27 +37,20 @@ export const Hero: React.FC<HeroProps> = ({
             </p>
 
             {/* Quick Filter Jump Buttons */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs text-stone-400 font-semibold mr-1">দ্রুত দেখুন:</span>
-              <button
-                onClick={() => onSelectCategory('tshirt')}
-                className="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-xs font-bold text-stone-200 rounded-lg transition-colors border border-stone-700"
-              >
-                টি-শার্ট
-              </button>
-              <button
-                onClick={() => onSelectCategory('polo')}
-                className="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-xs font-bold text-stone-200 rounded-lg transition-colors border border-stone-700"
-              >
-                পোলো শার্ট
-              </button>
-              <button
-                onClick={() => onSelectCategory('ganji')}
-                className="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-xs font-bold text-stone-200 rounded-lg transition-colors border border-stone-700"
-              >
-                গেঞ্জি
-              </button>
-            </div>
+            {categories.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-xs text-stone-400 font-semibold mr-1">দ্রুত দেখুন:</span>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    onClick={() => onSelectCategory(cat.id)}
+                    className="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 text-xs font-bold text-stone-200 rounded-lg transition-colors border border-stone-700"
+                  >
+                    {cat.nameBn}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Main Action CTAs */}
             <div className="pt-2 flex flex-wrap items-center gap-3">

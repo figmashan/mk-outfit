@@ -4,7 +4,7 @@ import { WHATSAPP_NUMBER } from '../data/products';
 
 export const FloatingWhatsAppButton: React.FC = () => {
   const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-    'আসসালামু আলাইকুম, MKOutfit! আমি একটি অর্ডার কনফার্ম করতে চাই / সাইজ ও কাস্টম প্রিন্ট সম্পর্কে জানতে চাই।'
+    'আসসালামু আলাইকুম, MKOutfit! আমি একটি পোশাক অর্ডার করতে চাই।'
   )}`;
 
   return (

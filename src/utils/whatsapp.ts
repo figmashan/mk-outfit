@@ -50,6 +50,6 @@ export function generateQuickWhatsAppProductOrder(productTitle: string, size: st
   message += `• সাইজ: ${size}\n`;
   message += `• কালার: ${color}\n`;
   message += `• মূল্য: ৳${price}\n\n`;
-  message += `অনুগ্রহ করে বিস্তারিত ঠিকানা ও ডেলিভারি তথ্য জানতে চান।`;
+  message += `আমি অর্ডারটি কনফার্ম করতে চাই। অনুগ্রহ করে ডেলিভারি সংক্রান্ত পরবর্তী তথ্য দিন।`;
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }

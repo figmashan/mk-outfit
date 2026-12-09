@@ -1,0 +1,223 @@
+{
+  "entities": {
+    "Category": {
+      "title": "Category",
+      "description": "Apparel product category managed by admins (e.g. T-Shirt, Polo, Ganji).",
+      "type": "object",
+      "properties": {
+        "nameBn": {
+          "type": "string",
+          "description": "Bengali display name of the category",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "nameEn": {
+          "type": "string",
+          "description": "Optional English name of the category",
+          "maxLength": 60
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display order priority"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether this category is visible on the storefront"
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the admin who created the category",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": ["nameBn", "sortOrder", "isActive", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Storefront apparel item with image, sizes, colors, pricing, and fabric info.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "description": "Category ID matching a document in /categories",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "nameBn": {
+          "type": "string",
+          "description": "Product title in Bengali",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "nameEn": {
+          "type": "string",
+          "description": "Optional English product title",
+          "maxLength": 150
+        },
+        "taglineBn": {
+          "type": "string",
+          "description": "Short product summary or subtitle in Bengali",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "descriptionBn": {
+          "type": "string",
+          "description": "Detailed product information in Bengali",
+          "maxLength": 1000
+        },
+        "basePrice": {
+          "type": "number",
+          "description": "Selling price in BDT"
+        },
+        "originalPrice": {
+          "type": "number",
+          "description": "Original regular price before discount in BDT"
+        },
+        "gsm": {
+          "type": "number",
+          "description": "Fabric weight in GSM"
+        },
+        "fabricBn": {
+          "type": "string",
+          "description": "Fabric composition description in Bengali",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "image": {
+          "type": "string",
+          "description": "Product image URL or compressed JPEG data URI",
+          "minLength": 1,
+          "maxLength": 250000
+        },
+        "colors": {
+          "type": "array",
+          "description": "Available color options (max 10)"
+        },
+        "sizes": {
+          "type": "array",
+          "description": "Available sizes such as M, L, XL, XXL (max 10)"
+        },
+        "featuresBn": {
+          "type": "array",
+          "description": "Key bullet features in Bengali (max 10)"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the product is visible on the storefront"
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the admin who created the product",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "category",
+        "nameBn",
+        "taglineBn",
+        "basePrice",
+        "originalPrice",
+        "gsm",
+        "fabricBn",
+        "image",
+        "colors",
+        "sizes",
+        "isActive",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized admin Gmail record keyed by normalized email identifier.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase Gmail address granted admin permissions",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Friendly name or label for the admin person",
+          "maxLength": 80
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "UID of the admin who added this user",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": ["email", "addedBy", "createdAt"]
+    },
+    "CatalogSettings": {
+      "title": "CatalogSettings",
+      "description": "Tracks whether initial starter catalog has been seeded.",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean",
+          "description": "True after starter products/categories are imported"
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of the admin who updated catalog settings",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["seeded", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Apparel product categories managed by admins"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Apparel products visible on the storefront and managed via Admin Panel"
+    },
+    "/admins/{adminKey}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin Gmail allowlist documents keyed by sanitized email"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CatalogSettings" },
+      "description": "Catalog initialization metadata"
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ShieldCheck, Phone, User, MessageCircle, CheckCircle, MapPin } from 'lucide-react';
+import { X, Phone, MessageCircle, CheckCircle } from 'lucide-react';
 import { CartItem, CustomerOrder } from '../types';
 import { generateWhatsAppOrderUrl } from '../utils/whatsapp';
 
@@ -20,8 +20,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [customerPhone, setCustomerPhone] = useState('');
   const [address, setAddress] = useState('');
   const [deliveryZone, setDeliveryZone] = useState<'dhaka_inside' | 'dhaka_outside'>('dhaka_inside');
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'bkash' | 'nagad'>('cod');
-  const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<{ name?: string; phone?: string; address?: string }>({});
 
   if (!isOpen) return null;
@@ -59,8 +57,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       customerPhone: customerPhone.trim(),
       address: address.trim(),
       deliveryZone,
-      paymentMethod,
-      notes: notes.trim(),
+      paymentMethod: 'cod',
+      notes: '',
       items: [...items],
       subtotal,
       deliveryCharge,
@@ -150,7 +148,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   setCustomerName(e.target.value);
                   if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
                 }}
-                placeholder="যেমন: মোঃ সাকিব হাসান"
+                placeholder="আপনার পুরো নাম লিখুন"
                 className={`w-full text-xs sm:text-sm bg-stone-50 border rounded-lg px-3.5 py-2.5 text-stone-900 focus:outline-none focus:ring-2 ${
                   errors.name ? 'border-red-400 focus:ring-red-300' : 'border-stone-300 focus:ring-stone-900'
                 }`}

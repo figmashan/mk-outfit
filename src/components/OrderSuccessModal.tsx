@@ -112,7 +112,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
           <div className="p-3 bg-amber-50 rounded-lg border border-amber-200 text-amber-900">
             <p className="font-bold">পরবর্তী ধাপ:</p>
             <p className="mt-0.5 text-[11px]">
-              আমাদের কাস্টমার কেয়ার প্রতিনিধি আপনার নম্বরে ফোন করে অর্ডারটি ভেরিফাই করবেন। এরপর পণ্য আপনার ঠিকানায় পাঠিয়ে দেওয়া হবে।
+              আমাদের প্রতিনিধি শীঘ্রই আপনার নম্বরে যোগাযোগ করে অর্ডারটি নিশ্চিত করবেন এবং ডেলিভারি প্রক্রিয়া শুরু করবেন।
             </p>
           </div>
 
@@ -125,7 +125,7 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
             className="w-full py-3 px-4 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2"
           >
             <MessageCircle className="w-4 h-4 fill-white" />
-            <span>হোয়াটসঅ্যাপ বিজনেসে আপডেট পান / চ্যাট করুন</span>
+            <span>হোয়াটসঅ্যাপে অর্ডার আপডেট পান</span>
           </button>
 
           <div className="grid grid-cols-2 gap-2">

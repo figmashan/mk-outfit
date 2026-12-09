@@ -1,26 +1,31 @@
 import React from 'react';
 import { ShoppingBag, MessageCircle } from 'lucide-react';
 import { WHATSAPP_NUMBER } from '../data/products';
+import { CategoryItem } from '../types';
 
 interface NavbarProps {
   cartCount: number;
+  categories: CategoryItem[];
   onOpenCart: () => void;
-  onSelectCategory: (category: 'all' | 'ganji' | 'tshirt' | 'polo') => void;
+  onSelectCategory: (category: string) => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   cartCount,
+  categories,
   onOpenCart,
   onSelectCategory,
 }) => {
+  const navCategories = categories.slice(0, 4);
+
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200 shadow-2xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-8 h-16 sm:h-18">
+        <div className="flex items-center justify-between gap-6 sm:gap-8 h-16 sm:h-18">
           
           {/* Zone 1: Single text element wordmark */}
           <a
-            href="#"
+            href="/"
             onClick={(e) => {
               e.preventDefault();
               onSelectCategory('all');
@@ -36,35 +41,26 @@ export const Navbar: React.FC<NavbarProps> = ({
             </span>
           </a>
 
-          {/* Zone 2: 4-5 concise single-line text navigation links */}
+          {/* Zone 2: Clean single-line text navigation links */}
           <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-stone-700">
             <button
               onClick={() => onSelectCategory('all')}
               className="hover:text-stone-950 transition-colors whitespace-nowrap shrink-0"
             >
-              সকল পোশাক
+              সব পোশাক
             </button>
-            <button
-              onClick={() => onSelectCategory('tshirt')}
-              className="hover:text-stone-950 transition-colors whitespace-nowrap shrink-0"
-            >
-              টি-শার্ট
-            </button>
-            <button
-              onClick={() => onSelectCategory('polo')}
-              className="hover:text-stone-950 transition-colors whitespace-nowrap shrink-0"
-            >
-              পোলো শার্ট
-            </button>
-            <button
-              onClick={() => onSelectCategory('ganji')}
-              className="hover:text-stone-950 transition-colors whitespace-nowrap shrink-0"
-            >
-              গেঞ্জি (ইনোভেশন)
-            </button>
+            {navCategories.map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => onSelectCategory(cat.id)}
+                className="hover:text-stone-950 transition-colors whitespace-nowrap shrink-0"
+              >
+                {cat.nameBn}
+              </button>
+            ))}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
+          {/* Zone 3: Primary action */}
           <div className="flex items-center gap-3 shrink-0">
             <a
               href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('আসসালামু আলাইকুম MKOutfit! আমি সরাসরি হোয়াটসঅ্যাপে অর্ডার করতে চাই।')}`}
