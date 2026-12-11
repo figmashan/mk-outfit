@@ -19,19 +19,29 @@ import {
   Search,
   Store,
   Lock,
+  Copy,
+  ExternalLink,
 } from 'lucide-react';
 import { signInWithPopup, signOut, User } from 'firebase/auth';
-import { auth, googleProvider, BOOTSTRAP_ADMIN_EMAIL, isFirebaseConfigured } from '../lib/firebase';
+import {
+  auth,
+  googleProvider,
+  BOOTSTRAP_ADMIN_EMAIL,
+  firebaseProjectId,
+  isFirebaseConfigured,
+} from '../lib/firebase';
+import firestoreRulesText from '../../firestore.rules?raw';
 import { AdminUserRecord, CategoryItem, Product, ProductColor } from '../types';
 import { AVAILABLE_SIZES, COMMON_COLORS } from '../data/products';
 import {
   BUILTIN_PRODUCT_IMAGES,
-  compressImageFile,
+  CLOUDINARY_CLOUD_NAME,
   isColorHexDark,
   sanitizeImageUrl,
+  uploadImageToCloudinary,
 } from '../utils/imageHelper';
 import {
-  fetchAdminCatalog,
+  subscribeAdminCatalog,
   seedStarterCatalog,
   saveCategory,
   deleteCategoryById,
@@ -46,7 +56,8 @@ interface AdminPageProps {
   user: User | null;
   isAdmin: boolean;
   authLoading: boolean;
-  onCatalogUpdated: () => void;
+  rejectedEmail: string | null;
+  onClearRejectedEmail: () => void;
   onBackToStore: () => void;
 }
 
@@ -56,12 +67,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   user,
   isAdmin,
   authLoading,
-  onCatalogUpdated,
+  rejectedEmail,
+  onClearRejectedEmail,
   onBackToStore,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>('products');
   const [loadingData, setLoadingData] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
+  const [permissionError, setPermissionError] = useState(false);
+  const [rulesCopied, setRulesCopied] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -96,7 +110,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [newColorHex, setNewColorHex] = useState('#dc2626');
   const [pFeaturesText, setPFeaturesText] = useState('');
   const [pIsActive, setPIsActive] = useState(true);
-  const [imageCompressing, setImageCompressing] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Category Form State
@@ -119,44 +133,81 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }, 4500);
   };
 
-  const loadAdminData = async () => {
-    if (!isAdmin) return;
-    setLoadingData(true);
-    try {
-      const data = await fetchAdminCatalog();
-      setCategories(data.categories);
-      setProducts(data.products);
-      setAdmins(data.admins);
-      setIsSeeded(data.isSeeded);
-    } catch (err) {
-      console.error(err);
-      showMessage('error', 'ডাটা লোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
-    } finally {
-      setLoadingData(false);
-    }
-  };
-
   useEffect(() => {
-    if (isAdmin && user?.uid) {
-      loadAdminData();
-    } else if (!isAdmin) {
+    if (!isAdmin || !user?.uid) {
       setCategories([]);
       setProducts([]);
       setAdmins([]);
       setEditingProduct(null);
       setEditingCategory(null);
+      setPermissionError(false);
+      setLoadingData(false);
+      return;
     }
+
+    setLoadingData(true);
+    setPermissionError(false);
+    const unsubscribe = subscribeAdminCatalog(
+      (data) => {
+        setCategories(data.categories);
+        setProducts(data.products);
+        setAdmins(data.admins);
+        setIsSeeded(data.isSeeded);
+        setPermissionError(false);
+        setLoadingData(false);
+      },
+      (err) => {
+        const msg = err?.message || '';
+        if (
+          msg.includes('Missing or insufficient permissions') ||
+          msg.includes('permission-denied')
+        ) {
+          setPermissionError(true);
+          showMessage(
+            'error',
+            'ডাটাবেজের Firestore Rules এখনো Publish করা হয়নি।'
+          );
+        } else {
+          showMessage('error', 'ডাটা লোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+        }
+        setLoadingData(false);
+      }
+    );
+
+    return () => unsubscribe();
   }, [isAdmin, user?.uid]);
+
+  const handleCopyRules = async () => {
+    try {
+      await navigator.clipboard.writeText(firestoreRulesText);
+      setRulesCopied(true);
+      showMessage('success', 'Firestore Rules কপি হয়েছে!');
+      setTimeout(() => setRulesCopied(false), 3000);
+    } catch {
+      showMessage('error', 'কপি করা যায়নি। ম্যানুয়ালি কপি করুন।');
+    }
+  };
 
   const handleGoogleSignIn = async () => {
     setActionBusy(true);
     setFeedback(null);
+    onClearRejectedEmail();
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: any) {
       console.error('Sign in failed:', err);
       if (err?.code === 'auth/popup-blocked') {
         showMessage('error', 'ব্রাউজার পপ-আপ ব্লক করেছে। পপ-আপ অনুমতি দিয়ে আবার চেষ্টা করুন।');
+      } else if (err?.code === 'auth/unauthorized-domain') {
+        showMessage(
+          'error',
+          `ডোমেইনটি (${window.location.hostname}) Firebase Authentication → Authorized domains-এ যুক্ত নেই।`
+        );
+      } else if (err?.code === 'auth/operation-not-allowed') {
+        showMessage(
+          'error',
+          'Firebase Authentication-এ Google Sign-In চালু (Enable) করা নেই।'
+        );
       } else if (err?.code !== 'auth/popup-closed-by-user' && err?.code !== 'auth/cancelled-popup-request') {
         showMessage('error', 'লগইন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
       }
@@ -191,8 +242,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setActionBusy(true);
     try {
       await seedStarterCatalog(user.uid);
-      await loadAdminData();
-      onCatalogUpdated();
       showMessage('success', 'প্রাথমিক ক্যাটালগ ও পণ্যসমূহ ডাটাবেজে যুক্ত হয়েছে।');
     } catch (err) {
       console.error(err);
@@ -233,7 +282,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setPBasePrice(String(product.basePrice));
     setPOriginalPrice(String(product.originalPrice));
     setPImage(product.image);
-    setPImageMode(product.image.startsWith('data:image') ? 'upload' : 'url');
+    setPImageMode('upload');
     setPSizes(product.sizes.length > 0 ? product.sizes : ['M', 'L', 'XL']);
     setPColors(product.colors.length > 0 ? product.colors : [COMMON_COLORS.black]);
     setPFeaturesText((product.featuresBn || []).join('\n'));
@@ -244,15 +293,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const handleImageFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setImageCompressing(true);
+    setImageUploading(true);
     try {
-      const compressed = await compressImageFile(file);
-      setPImage(compressed);
-      showMessage('success', 'ছবি সফলভাবে আপলোড ও প্রসেস হয়েছে!');
+      const uploadedUrl = await uploadImageToCloudinary(file);
+      setPImage(uploadedUrl);
+      showMessage('success', 'ছবি Cloudinary-তে সফলভাবে আপলোড হয়েছে!');
     } catch (err: any) {
-      showMessage('error', err?.message || 'ছবি প্রসেস করতে সমস্যা হয়েছে।');
+      showMessage('error', err?.message || 'Cloudinary-তে ছবি আপলোড করতে সমস্যা হয়েছে।');
     } finally {
-      setImageCompressing(false);
+      setImageUploading(false);
+      e.target.value = '';
     }
   };
 
@@ -370,8 +420,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         editingProduct === 'new' ? undefined : editingProduct?.id
       );
 
-      await loadAdminData();
-      onCatalogUpdated();
       if (editingProduct === 'new') {
         if (filterCategory !== 'all' && filterCategory !== pCategory) {
           setFilterCategory('all');
@@ -397,8 +445,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setActionBusy(true);
     try {
       await toggleProductVisibility(product.id, product.isActive === false);
-      await loadAdminData();
-      onCatalogUpdated();
       showMessage(
         'success',
         product.isActive === false
@@ -418,8 +464,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     try {
       await deleteProductById(productId);
       setConfirmDeleteId(null);
-      await loadAdminData();
-      onCatalogUpdated();
       showMessage('success', 'প্রোডাক্ট ডিলিট করা হয়েছে।');
     } catch (err) {
       console.error(err);
@@ -463,8 +507,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         },
         editingCategory === 'new' ? undefined : editingCategory?.id
       );
-      await loadAdminData();
-      onCatalogUpdated();
       setEditingCategory(null);
       showMessage('success', 'ক্যাটাগরি সেভ হয়েছে!');
     } catch (err) {
@@ -480,8 +522,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     try {
       await deleteCategoryById(categoryId);
       setConfirmDeleteCatId(null);
-      await loadAdminData();
-      onCatalogUpdated();
       showMessage('success', 'ক্যাটাগরি ডিলিট করা হয়েছে।');
     } catch (err) {
       console.error(err);
@@ -504,7 +544,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       await addAdminEmail(user.uid, email, newAdminName.trim());
       setNewAdminEmail('');
       setNewAdminName('');
-      await loadAdminData();
       showMessage('success', `${email} এখন অ্যাডমিন হিসেবে যুক্ত হয়েছেন!`);
     } catch (err) {
       console.error(err);
@@ -519,7 +558,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     try {
       await removeAdminEmail(adminKey);
       setConfirmRemoveAdminId(null);
-      await loadAdminData();
       showMessage('success', 'অ্যাডমিন সরানো হয়েছে।');
     } catch (err) {
       console.error(err);
@@ -638,9 +676,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 MKOutfit অ্যাডমিন লগইন
               </h2>
               <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
-                ড্যাশবোর্ডে প্রবেশ করতে অনুমোদিত Google অ্যাকাউন্ট দিয়ে সাইন ইন করুন।
+                শুধুমাত্র অনুমোদিত অ্যাডমিন Gmail দিয়েই ড্যাশবোর্ডে প্রবেশ করা যাবে।
               </p>
             </div>
+
+            {rejectedEmail && (
+              <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 text-left flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <div className="text-xs text-red-800 leading-relaxed">
+                  <p className="font-bold text-red-900">লগইন বাতিল করা হয়েছে</p>
+                  <p className="mt-0.5">
+                    <strong>{rejectedEmail}</strong> অনুমোদিত অ্যাডমিন নয়, তাই অটো সাইন আউট করা হয়েছে। অনুগ্রহ করে অ্যাডমিন Gmail দিয়ে চেষ্টা করুন।
+                  </p>
+                </div>
+              </div>
+            )}
+
             <button
               onClick={handleGoogleSignIn}
               disabled={actionBusy}
@@ -653,7 +704,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   G
                 </span>
               )}
-              <span>Google দিয়ে সাইন ইন করুন</span>
+              <span>Login with Admin Google</span>
             </button>
             <button
               onClick={onBackToStore}
@@ -770,7 +821,53 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               )}
             </div>
 
-            {loadingData ? (
+            {permissionError ? (
+              <div className="bg-white rounded-2xl border border-red-200 shadow-sm p-6 space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                    <AlertCircle className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold text-stone-900">
+                      Firebase Firestore Security Rules পাবলিশ করুন
+                    </h3>
+                    <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+                      আপনার <code className="font-mono bg-stone-100 px-1.5 py-0.5 rounded font-semibold">{firebaseProjectId || 'mkoutfit'}</code> Firebase প্রজেক্টের Firestore Rules এখনো ডিফল্ট লক অবস্থায় আছে। নিচের বাটনে ক্লিক করে Rules কপি করুন এবং Firebase Console → Firestore → Rules-এ পেস্ট করে <strong>Publish</strong> করুন।
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleCopyRules}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold rounded-xl transition-colors"
+                  >
+                    {rulesCopied ? (
+                      <>
+                        <Check className="w-4 h-4 text-emerald-400" />
+                        <span>কপি হয়েছে!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-4 h-4 text-amber-400" />
+                        <span>Firestore Rules কপি করুন</span>
+                      </>
+                    )}
+                  </button>
+
+                  <a
+                    href={`https://console.firebase.google.com/project/${firebaseProjectId || 'mkoutfit'}/firestore/rules`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-bold rounded-xl transition-colors"
+                  >
+                    <span>Firebase Rules পেজ খুলুন</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            ) : loadingData ? (
               <div className="py-16 flex flex-col items-center justify-center text-stone-500 gap-2">
                 <Loader2 className="w-7 h-7 animate-spin" />
                 <span className="text-xs font-medium">ডাটা লোড হচ্ছে...</span>
@@ -841,10 +938,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               ) : (
                                 <span className="text-xs text-stone-400">কোনো ছবি নেই</span>
                               )}
-                              {imageCompressing && (
-                                <div className="absolute inset-0 bg-white/80 flex flex-col items-center justify-center gap-2 text-xs font-bold text-stone-800">
+                              {imageUploading && (
+                                <div className="absolute inset-0 bg-white/85 flex flex-col items-center justify-center gap-2 text-xs font-bold text-stone-800">
                                   <Loader2 className="w-6 h-6 animate-spin" />
-                                  <span>ছবি প্রসেস হচ্ছে...</span>
+                                  <span>Cloudinary-তে ছবি আপলোড হচ্ছে...</span>
                                 </div>
                               )}
                             </div>
@@ -889,7 +986,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             </div>
 
                             {pImageMode === 'upload' && (
-                              <div>
+                              <div className="space-y-1.5">
                                 <input
                                   ref={fileInputRef}
                                   type="file"
@@ -899,12 +996,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                 />
                                 <button
                                   type="button"
+                                  disabled={imageUploading}
                                   onClick={() => fileInputRef.current?.click()}
-                                  className="w-full py-3 px-4 border-2 border-dashed border-stone-300 hover:border-amber-500 rounded-xl bg-stone-50 text-xs font-bold text-stone-700 flex items-center justify-center gap-2 transition-colors"
+                                  className="w-full py-3 px-4 border-2 border-dashed border-stone-300 hover:border-amber-500 rounded-xl bg-stone-50 text-xs font-bold text-stone-700 flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
                                 >
                                   <Upload className="w-4 h-4 text-amber-600" />
-                                  <span>ডিভাইস থেকে ছবি আপলোড করুন</span>
+                                  <span>
+                                    {imageUploading
+                                      ? 'আপলোড হচ্ছে...'
+                                      : 'ডিভাইস থেকে ছবি আপলোড করুন'}
+                                  </span>
                                 </button>
+                                <p className="text-[11px] text-stone-500 text-center">
+                                  ছবি সরাসরি Cloudinary ({CLOUDINARY_CLOUD_NAME}) স্টোরেজে সেভ হবে।
+                                </p>
                               </div>
                             )}
 
@@ -1238,7 +1343,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                           </button>
                           <button
                             type="submit"
-                            disabled={actionBusy || categories.length === 0}
+                            disabled={actionBusy || imageUploading || categories.length === 0}
                             className="px-6 py-2.5 text-xs sm:text-sm font-bold bg-stone-900 hover:bg-stone-800 text-white rounded-xl shadow-md flex items-center gap-2 disabled:opacity-60"
                           >
                             {actionBusy && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -1622,6 +1727,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         <UserPlus className="w-4 h-4 text-amber-400" />
                         <span>অ্যাডমিন যুক্ত করুন</span>
                       </button>
+
+                      <p className="text-[11px] text-stone-500 leading-relaxed pt-1 border-t border-stone-100">
+                        Firebase Console থেকে সরাসরি অ্যাডমিন দিতে চাইলে <code className="font-mono bg-stone-100 px-1 rounded">admins</code> কালেকশনে <strong>Document ID</strong> হিসেবে ছোট হাতের Gmail (যেমন <code className="font-mono bg-stone-100 px-1 rounded">name@gmail.com</code>) দিন।
+                      </p>
                     </form>
 
                     <div className="lg:col-span-7 space-y-4">

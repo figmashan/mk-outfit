@@ -1,6 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import {
+  getAnalytics,
+  isSupported as isAnalyticsSupported,
+  Analytics,
+} from 'firebase/analytics';
+
 interface FirebaseAppletConfig {
   projectId: string;
   appId: string;
@@ -28,8 +34,11 @@ const firebaseConfig: FirebaseAppletConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || localConfig?.appId || '',
   firestoreDatabaseId:
     import.meta.env.VITE_FIREBASE_DATABASE_ID || localConfig?.firestoreDatabaseId || '',
+  measurementId:
+    import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || localConfig?.measurementId || '',
 };
 
+export const firebaseProjectId = firebaseConfig.projectId;
 export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
 const app = initializeApp(
@@ -45,6 +54,17 @@ export const db = firebaseConfig.firestoreDatabaseId
   ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
   : getFirestore(app);
 export const auth = getAuth(app);
+
+export let analytics: Analytics | null = null;
+if (isFirebaseConfigured && firebaseConfig.measurementId && typeof window !== 'undefined') {
+  isAnalyticsSupported()
+    .then((supported) => {
+      if (supported) {
+        analytics = getAnalytics(app);
+      }
+    })
+    .catch(() => {});
+}
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 

@@ -12,6 +12,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidAdminDocId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_.+\\-@]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -42,7 +46,10 @@ service cloud.firestore {
       return isBootstrapAdmin() || (
         isVerified()
         && request.auth.token.email is string
-        && exists(/databases/$(database)/documents/admins/$(normalizedEmailKey()))
+        && (
+          exists(/databases/$(database)/documents/admins/$(normalizedEmailKey()))
+          || exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()))
+        )
       );
     }
 
@@ -180,29 +187,35 @@ service cloud.firestore {
       allow delete: if isVerified() && isValidId(productId) && isAdmin();
     }
 
-    // Admin Gmail allowlist
+    // Admin Gmail allowlist (supports both sanitized key and direct lowercase email doc ID)
     match /admins/{adminKey} {
-      allow get: if isVerified() && isValidId(adminKey) && (
-        (request.auth.token.email is string && adminKey == normalizedEmailKey())
+      allow get: if isVerified() && isValidAdminDocId(adminKey) && (
+        (request.auth.token.email is string && (
+          adminKey == normalizedEmailKey()
+          || adminKey == request.auth.token.email.lower()
+        ))
         || isAdmin()
       );
       allow list: if isAdmin();
       allow create: if isVerified()
-        && isValidId(adminKey)
+        && isValidAdminDocId(adminKey)
         && isValidAdminUser(incoming())
-        && adminKey == incoming().email.lower().replace('[^a-z0-9]', '_')
+        && (
+          adminKey == incoming().email.lower().replace('[^a-z0-9]', '_')
+          || adminKey == incoming().email.lower()
+        )
         && incoming().addedBy == request.auth.uid
         && incoming().createdAt == request.time
         && isAdmin();
       allow update: if isVerified()
-        && isValidId(adminKey)
+        && isValidAdminDocId(adminKey)
         && isValidAdminUser(incoming())
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName'])
         && incoming().email == existing().email
         && incoming().addedBy == existing().addedBy
         && incoming().createdAt == existing().createdAt
         && isAdmin();
-      allow delete: if isVerified() && isValidId(adminKey) && isAdmin();
+      allow delete: if isVerified() && isValidAdminDocId(adminKey) && isAdmin();
     }
 
     // Catalog initialization flag

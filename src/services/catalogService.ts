@@ -12,6 +12,8 @@ import {
   limit,
   writeBatch,
   serverTimestamp,
+  onSnapshot,
+  Unsubscribe,
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
 import {
@@ -91,6 +93,24 @@ function sortProductDocsNewestFirst(
     .map((entry) => entry.product);
 }
 
+async function checkAdminDocExists(docId: string): Promise<boolean> {
+  const path = `admins/${docId}`;
+  try {
+    const snap = await getDocFromServer(doc(db, 'admins', docId));
+    return snap.exists();
+  } catch (error: any) {
+    if (error?.code === 'unavailable') {
+      try {
+        const cachedSnap = await getDoc(doc(db, 'admins', docId));
+        return cachedSnap.exists();
+      } catch (cacheErr) {
+        handleFirestoreError(cacheErr, OperationType.GET, path);
+      }
+    }
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
 export async function checkIsAdmin(user: User | null): Promise<boolean> {
   if (!user || !user.email || !user.emailVerified) return false;
   const emailLower = user.email.trim().toLowerCase();
@@ -99,21 +119,191 @@ export async function checkIsAdmin(user: User | null): Promise<boolean> {
   }
 
   const adminKey = emailToAdminKey(emailLower);
-  const path = `admins/${adminKey}`;
-  try {
-    const snap = await getDocFromServer(doc(db, 'admins', adminKey));
-    return snap.exists();
-  } catch (error: any) {
-    if (error?.code === 'unavailable') {
-      try {
-        const cachedSnap = await getDoc(doc(db, 'admins', adminKey));
-        return cachedSnap.exists();
-      } catch (cacheErr) {
-        handleFirestoreError(cacheErr, OperationType.GET, path);
-      }
-    }
-    handleFirestoreError(error, OperationType.GET, path);
+  const candidateIds = adminKey === emailLower ? [adminKey] : [adminKey, emailLower];
+
+  for (const docId of candidateIds) {
+    const exists = await checkAdminDocExists(docId);
+    if (exists) return true;
   }
+  return false;
+}
+
+function reportSnapshotError(
+  error: unknown,
+  opType: OperationType,
+  path: string,
+  onError?: (err: Error) => void
+): void {
+  try {
+    handleFirestoreError(error, opType, path);
+  } catch (wrapped) {
+    onError?.(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+  }
+}
+
+export function subscribePublicCatalog(
+  onData: (result: PublicCatalogResult) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  if (!isFirebaseConfigured) {
+    onData({
+      categories: DEFAULT_CATEGORIES,
+      products: PRODUCTS,
+      isSeeded: false,
+    });
+    return () => {};
+  }
+
+  let isSeeded = false;
+  let categories: CategoryItem[] = [];
+  let products: Product[] = [];
+  let hasSettings = false;
+  let hasCategories = false;
+  let hasProducts = false;
+
+  const emitIfReady = () => {
+    if (!hasSettings || !hasCategories || !hasProducts) return;
+    if (!isSeeded && products.length === 0) {
+      onData({
+        categories: DEFAULT_CATEGORIES,
+        products: PRODUCTS,
+        isSeeded: false,
+      });
+      return;
+    }
+    onData({
+      categories,
+      products,
+      isSeeded,
+    });
+  };
+
+  const unsubSettings = onSnapshot(
+    doc(db, 'settings', 'catalog'),
+    (snap) => {
+      isSeeded = snap.exists() && snap.data()?.seeded === true;
+      hasSettings = true;
+      emitIfReady();
+    },
+    (error) => reportSnapshotError(error, OperationType.GET, 'settings/catalog', onError)
+  );
+
+  const unsubCategories = onSnapshot(
+    query(collection(db, 'categories'), where('isActive', '==', true), limit(50)),
+    (snap) => {
+      categories = snap.docs
+        .map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<CategoryItem, 'id'>),
+        }))
+        .sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+      hasCategories = true;
+      emitIfReady();
+    },
+    (error) => reportSnapshotError(error, OperationType.LIST, 'categories', onError)
+  );
+
+  const unsubProducts = onSnapshot(
+    query(collection(db, 'products'), where('isActive', '==', true), limit(200)),
+    (snap) => {
+      products = sortProductDocsNewestFirst(snap.docs);
+      hasProducts = true;
+      emitIfReady();
+    },
+    (error) => reportSnapshotError(error, OperationType.LIST, 'products', onError)
+  );
+
+  return () => {
+    unsubSettings();
+    unsubCategories();
+    unsubProducts();
+  };
+}
+
+export interface AdminCatalogResult {
+  categories: CategoryItem[];
+  products: Product[];
+  admins: AdminUserRecord[];
+  isSeeded: boolean;
+}
+
+export function subscribeAdminCatalog(
+  onData: (result: AdminCatalogResult) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  let isSeeded = false;
+  let categories: CategoryItem[] = [];
+  let products: Product[] = [];
+  let admins: AdminUserRecord[] = [];
+  let hasSettings = false;
+  let hasCategories = false;
+  let hasProducts = false;
+  let hasAdmins = false;
+
+  const emitIfReady = () => {
+    if (!hasSettings || !hasCategories || !hasProducts || !hasAdmins) return;
+    onData({
+      categories,
+      products,
+      admins,
+      isSeeded,
+    });
+  };
+
+  const unsubSettings = onSnapshot(
+    doc(db, 'settings', 'catalog'),
+    (snap) => {
+      isSeeded = snap.exists() && snap.data()?.seeded === true;
+      hasSettings = true;
+      emitIfReady();
+    },
+    (error) => reportSnapshotError(error, OperationType.GET, 'settings/catalog', onError)
+  );
+
+  const unsubCategories = onSnapshot(
+    query(collection(db, 'categories'), limit(50)),
+    (snap) => {
+      categories = snap.docs
+        .map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<CategoryItem, 'id'>),
+        }))
+        .sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
+      hasCategories = true;
+      emitIfReady();
+    },
+    (error) => reportSnapshotError(error, OperationType.LIST, 'categories', onError)
+  );
+
+  const unsubProducts = onSnapshot(
+    query(collection(db, 'products'), limit(200)),
+    (snap) => {
+      products = sortProductDocsNewestFirst(snap.docs);
+      hasProducts = true;
+      emitIfReady();
+    },
+    (error) => reportSnapshotError(error, OperationType.LIST, 'products', onError)
+  );
+
+  const unsubAdmins = onSnapshot(
+    query(collection(db, 'admins'), limit(50)),
+    (snap) => {
+      admins = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<AdminUserRecord, 'id'>),
+      }));
+      hasAdmins = true;
+      emitIfReady();
+    },
+    (error) => reportSnapshotError(error, OperationType.LIST, 'admins', onError)
+  );
+
+  return () => {
+    unsubSettings();
+    unsubCategories();
+    unsubProducts();
+    unsubAdmins();
+  };
 }
 
 export async function fetchPublicCatalog(): Promise<PublicCatalogResult> {

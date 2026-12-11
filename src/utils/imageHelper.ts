@@ -10,53 +10,53 @@ export const BUILTIN_PRODUCT_IMAGES = [
   { id: 'combo', labelBn: 'কম্বো কালেকশন ছবি', url: heroApparelImg },
 ];
 
-export function compressImageFile(file: File, maxSize = 680): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('ছবিটি পড়া সম্ভব হয়নি।'));
-    reader.onload = (ev) => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('সঠিক ছবির ফাইল নির্বাচন করুন (JPG/PNG/WebP)।'));
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let { width, height } = img;
+export const CLOUDINARY_CLOUD_NAME =
+  import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'ngb7srfk';
+export const CLOUDINARY_UPLOAD_PRESET =
+  import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'MKOUTFIT';
 
-        if (width > maxSize || height > maxSize) {
-          if (width >= height) {
-            height = Math.round((height * maxSize) / width);
-            width = maxSize;
-          } else {
-            width = Math.round((width * maxSize) / height);
-            height = maxSize;
-          }
-        }
+export async function uploadImageToCloudinary(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('সঠিক ছবির ফাইল নির্বাচন করুন (JPG, PNG, WebP)।');
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error('ছবির সাইজ ১০ MB-এর কম হতে হবে।');
+  }
 
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('ব্রাউজার ইমেজ প্রসেসিং সাপোর্ট করছে না।'));
-          return;
-        }
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
-        let dataUrl = canvas.toDataURL('image/jpeg', 0.74);
-        if (dataUrl.length > 220000) {
-          dataUrl = canvas.toDataURL('image/jpeg', 0.52);
-        }
-        if (dataUrl.length > 245000) {
-          reject(new Error('ছবির সাইজ অনেক বড়। অনুগ্রহ করে ছোট ছবি আপলোড করুন অথবা ছবির লিংক ব্যবহার করুন।'));
-          return;
-        }
-        resolve(dataUrl);
-      };
-      img.src = ev.target?.result as string;
-    };
-    reader.readAsDataURL(file);
-  });
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+    {
+      method: 'POST',
+      body: formData,
+    }
+  );
+
+  const data = (await response.json().catch(() => ({}))) as {
+    secure_url?: string;
+    error?: { message?: string };
+  };
+
+  if (!response.ok || !data.secure_url) {
+    const rawMsg = data?.error?.message || '';
+    if (/unsigned/i.test(rawMsg) || /preset/i.test(rawMsg)) {
+      throw new Error(
+        `Cloudinary আপলোড প্রিসেট "${CLOUDINARY_UPLOAD_PRESET}"-কে Unsigned হিসেবে সেট করা নেই।`
+      );
+    }
+    throw new Error(rawMsg || 'Cloudinary-তে ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন।');
+  }
+
+  const safeUrl = sanitizeImageUrl(data.secure_url);
+  if (!safeUrl) {
+    throw new Error('আপলোডকৃত ছবির লিংক সঠিক নয়।');
+  }
+  return safeUrl;
 }
+
 
 export function isColorHexDark(hex: string): boolean {
   const clean = hex.replace('#', '');

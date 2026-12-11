@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
+import React, { useState, useEffect } from 'react';
+import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { ProductSection } from './components/ProductSection';
@@ -13,7 +13,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { DEFAULT_CATEGORIES, PRODUCTS, WHATSAPP_NUMBER, HOTLINE_NUMBER } from './data/products';
 import { CategoryItem, Product, ProductCategory, ProductColor, CartItem, CustomerOrder } from './types';
 import { auth } from './lib/firebase';
-import { checkIsAdmin, fetchPublicCatalog } from './services/catalogService';
+import { checkIsAdmin, subscribePublicCatalog } from './services/catalogService';
 import { MessageCircle, ShieldCheck, Truck, RefreshCw } from 'lucide-react';
 
 function isAdminPath(pathname: string): boolean {
@@ -32,6 +32,7 @@ function MainApp() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [rejectedEmail, setRejectedEmail] = useState<string | null>(null);
 
   // Cart state persisted to localStorage
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -62,42 +63,56 @@ function MainApp() {
     }
   };
 
-  const loadCatalog = useCallback(async () => {
-    setCatalogLoading(true);
-    try {
-      const res = await fetchPublicCatalog();
-      setCategories(res.categories);
-      setProducts(res.products);
-    } catch (error) {
-      console.error('Failed to load catalog from Firestore, keeping fallback:', error);
-    } finally {
-      setCatalogLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    loadCatalog();
-  }, [loadCatalog]);
+    setCatalogLoading(true);
+    const unsubscribe = subscribePublicCatalog(
+      (res) => {
+        setCategories(res.categories);
+        setProducts(res.products);
+        setCatalogLoading(false);
+      },
+      () => {
+        setCatalogLoading(false);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
     let latestCheckId = 0;
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       const checkId = ++latestCheckId;
-      setAuthLoading(true);
-      setUser(currentUser);
       if (currentUser) {
+        setAuthLoading(true);
         try {
           const adminStatus = await checkIsAdmin(currentUser);
           if (checkId !== latestCheckId) return;
-          setIsAdmin(adminStatus);
+          if (adminStatus) {
+            setRejectedEmail(null);
+            setUser(currentUser);
+            setIsAdmin(true);
+          } else {
+            const deniedEmail = currentUser.email || 'অজানা অ্যাকাউন্ট';
+            setRejectedEmail(deniedEmail);
+            setUser(null);
+            setIsAdmin(false);
+            await signOut(auth).catch((err) => console.error('Auto sign-out failed:', err));
+          }
         } catch {
           if (checkId !== latestCheckId) return;
+          const deniedEmail = currentUser.email || 'অজানা অ্যাকাউন্ট';
+          setRejectedEmail(deniedEmail);
+          setUser(null);
           setIsAdmin(false);
+          await signOut(auth).catch((err) => console.error('Auto sign-out failed:', err));
+        } finally {
+          if (checkId === latestCheckId) {
+            setAuthLoading(false);
+          }
         }
       } else {
+        setUser(null);
         setIsAdmin(false);
-      }
-      if (checkId === latestCheckId) {
         setAuthLoading(false);
       }
     });
@@ -120,7 +135,8 @@ function MainApp() {
         user={user}
         isAdmin={isAdmin}
         authLoading={authLoading}
-        onCatalogUpdated={loadCatalog}
+        rejectedEmail={rejectedEmail}
+        onClearRejectedEmail={() => setRejectedEmail(null)}
         onBackToStore={() => navigateTo('/')}
       />
     );
