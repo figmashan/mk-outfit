@@ -35,7 +35,6 @@ import { AdminUserRecord, CategoryItem, Product, ProductColor } from '../types';
 import { AVAILABLE_SIZES, COMMON_COLORS } from '../data/products';
 import {
   BUILTIN_PRODUCT_IMAGES,
-  CLOUDINARY_CLOUD_NAME,
   isColorHexDark,
   sanitizeImageUrl,
   uploadImageToCloudinary,
@@ -76,6 +75,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [actionBusy, setActionBusy] = useState(false);
   const [permissionError, setPermissionError] = useState(false);
   const [rulesCopied, setRulesCopied] = useState(false);
+  const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(null);
+  const [domainCopied, setDomainCopied] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -188,20 +189,33 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
+  const handleCopyDomain = async (domain: string) => {
+    try {
+      await navigator.clipboard.writeText(domain);
+      setDomainCopied(true);
+      showMessage('success', 'ডোমেইন কপি হয়েছে!');
+      setTimeout(() => setDomainCopied(false), 3000);
+    } catch {
+      showMessage('error', 'কপি করা যায়নি। ম্যানুয়ালি কপি করুন।');
+    }
+  };
+
   const handleGoogleSignIn = async () => {
     setActionBusy(true);
     setFeedback(null);
+    setUnauthorizedDomain(null);
     onClearRejectedEmail();
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: any) {
-      console.error('Sign in failed:', err);
       if (err?.code === 'auth/popup-blocked') {
         showMessage('error', 'ব্রাউজার পপ-আপ ব্লক করেছে। পপ-আপ অনুমতি দিয়ে আবার চেষ্টা করুন।');
       } else if (err?.code === 'auth/unauthorized-domain') {
+        const host = window.location.hostname;
+        setUnauthorizedDomain(host);
         showMessage(
           'error',
-          `ডোমেইনটি (${window.location.hostname}) Firebase Authentication → Authorized domains-এ যুক্ত নেই।`
+          `ডোমেইনটি (${host}) Firebase Authorized domains-এ যুক্ত করুন।`
         );
       } else if (err?.code === 'auth/operation-not-allowed') {
         showMessage(
@@ -209,6 +223,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           'Firebase Authentication-এ Google Sign-In চালু (Enable) করা নেই।'
         );
       } else if (err?.code !== 'auth/popup-closed-by-user' && err?.code !== 'auth/cancelled-popup-request') {
+        console.warn('Sign in failed:', err?.code || err?.message);
         showMessage('error', 'লগইন করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।');
       }
     } finally {
@@ -297,9 +312,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     try {
       const uploadedUrl = await uploadImageToCloudinary(file);
       setPImage(uploadedUrl);
-      showMessage('success', 'ছবি Cloudinary-তে সফলভাবে আপলোড হয়েছে!');
+      showMessage('success', 'ছবি সফলভাবে আপলোড হয়েছে!');
     } catch (err: any) {
-      showMessage('error', err?.message || 'Cloudinary-তে ছবি আপলোড করতে সমস্যা হয়েছে।');
+      showMessage('error', err?.message || 'ছবি আপলোড করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
     } finally {
       setImageUploading(false);
       e.target.value = '';
@@ -647,11 +662,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
         {!isFirebaseConfigured ? (
-          <div className="max-w-md mx-auto mt-8 bg-white rounded-2xl border border-amber-200 shadow-sm p-7 text-center space-y-3">
+          <div className="max-w-lg mx-auto mt-8 bg-white rounded-2xl border border-amber-200 shadow-sm p-6 sm:p-7 text-center space-y-4">
             <h2 className="text-lg font-black text-stone-900">Firebase কনফিগার করা হয়নি</h2>
-            <p className="text-xs text-stone-600 leading-relaxed">
-              হোস্টিং প্ল্যাটফর্মে <code className="font-mono bg-stone-100 px-1 rounded">VITE_FIREBASE_*</code> এনভায়রনমেন্ট ভেরিয়েবল সেট করুন।
+            <p className="text-xs sm:text-sm text-stone-600 leading-relaxed">
+              সিকিউরিটির জন্য আপনার Firebase Key গুলো GitHub-এ দেওয়া হয়নি। লাইভ সাইটে চালাতে হোস্টিং প্ল্যাটফর্মের (যেমন Cloudflare Pages) <strong>Environment Variables</strong>-এ নিচের ভেরিয়েবলগুলো সেট করে পুনরায় <strong>Redeploy</strong> করুন:
             </p>
+            <div className="bg-stone-50 border border-stone-200 rounded-xl p-3 text-left font-mono text-[11px] text-stone-800 space-y-1 overflow-x-auto">
+              <div>VITE_FIREBASE_API_KEY</div>
+              <div>VITE_FIREBASE_AUTH_DOMAIN</div>
+              <div>VITE_FIREBASE_PROJECT_ID</div>
+              <div>VITE_FIREBASE_STORAGE_BUCKET</div>
+              <div>VITE_FIREBASE_MESSAGING_SENDER_ID</div>
+              <div>VITE_FIREBASE_APP_ID</div>
+              <div>VITE_FIREBASE_MEASUREMENT_ID</div>
+            </div>
             <button
               type="button"
               onClick={onBackToStore}
@@ -688,6 +712,42 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <p className="mt-0.5">
                     <strong>{rejectedEmail}</strong> অনুমোদিত অ্যাডমিন নয়, তাই অটো সাইন আউট করা হয়েছে। অনুগ্রহ করে অ্যাডমিন Gmail দিয়ে চেষ্টা করুন।
                   </p>
+                </div>
+              </div>
+            )}
+
+            {unauthorizedDomain && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-left space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="text-xs text-amber-900 leading-relaxed">
+                    <p className="font-bold">ডোমেইন অনুমোদন প্রয়োজন</p>
+                    <p className="mt-0.5 text-amber-800">
+                      এই ডোমেইনটি আপনার Firebase Authentication → <strong>Authorized domains</strong>-এ যোগ করুন:
+                    </p>
+                    <code className="mt-1.5 block font-mono text-[11px] bg-white border border-amber-200 px-2 py-1 rounded text-stone-900 break-all">
+                      {unauthorizedDomain}
+                    </code>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyDomain(unauthorizedDomain)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-stone-900 hover:bg-stone-800 text-white text-[11px] font-bold rounded-lg"
+                  >
+                    {domainCopied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-amber-400" />}
+                    <span>{domainCopied ? 'কপি হয়েছে!' : 'ডোমেইন কপি করুন'}</span>
+                  </button>
+                  <a
+                    href={`https://console.firebase.google.com/project/${firebaseProjectId || 'mkoutfit'}/authentication/settings`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-stone-950 text-[11px] font-bold rounded-lg"
+                  >
+                    <span>Firebase Settings খুলুন</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
                 </div>
               </div>
             )}
@@ -941,7 +1001,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               {imageUploading && (
                                 <div className="absolute inset-0 bg-white/85 flex flex-col items-center justify-center gap-2 text-xs font-bold text-stone-800">
                                   <Loader2 className="w-6 h-6 animate-spin" />
-                                  <span>Cloudinary-তে ছবি আপলোড হচ্ছে...</span>
+                                  <span>ছবি আপলোড হচ্ছে...</span>
                                 </div>
                               )}
                             </div>
@@ -986,7 +1046,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             </div>
 
                             {pImageMode === 'upload' && (
-                              <div className="space-y-1.5">
+                              <div>
                                 <input
                                   ref={fileInputRef}
                                   type="file"
@@ -1007,9 +1067,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                       : 'ডিভাইস থেকে ছবি আপলোড করুন'}
                                   </span>
                                 </button>
-                                <p className="text-[11px] text-stone-500 text-center">
-                                  ছবি সরাসরি Cloudinary ({CLOUDINARY_CLOUD_NAME}) স্টোরেজে সেভ হবে।
-                                </p>
                               </div>
                             )}
 
@@ -1727,10 +1784,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                         <UserPlus className="w-4 h-4 text-amber-400" />
                         <span>অ্যাডমিন যুক্ত করুন</span>
                       </button>
-
-                      <p className="text-[11px] text-stone-500 leading-relaxed pt-1 border-t border-stone-100">
-                        Firebase Console থেকে সরাসরি অ্যাডমিন দিতে চাইলে <code className="font-mono bg-stone-100 px-1 rounded">admins</code> কালেকশনে <strong>Document ID</strong> হিসেবে ছোট হাতের Gmail (যেমন <code className="font-mono bg-stone-100 px-1 rounded">name@gmail.com</code>) দিন।
-                      </p>
                     </form>
 
                     <div className="lg:col-span-7 space-y-4">
@@ -1769,9 +1822,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               প্রধান অ্যাডমিন
                             </p>
                           </div>
-                          <span className="text-xs font-semibold text-amber-800">
-                            ওনার
-                          </span>
                         </div>
 
                         {admins.map((adm) => (

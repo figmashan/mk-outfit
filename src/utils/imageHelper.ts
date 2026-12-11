@@ -43,11 +43,9 @@ export async function uploadImageToCloudinary(file: File): Promise<string> {
   if (!response.ok || !data.secure_url) {
     const rawMsg = data?.error?.message || '';
     if (/unsigned/i.test(rawMsg) || /preset/i.test(rawMsg)) {
-      throw new Error(
-        `Cloudinary আপলোড প্রিসেট "${CLOUDINARY_UPLOAD_PRESET}"-কে Unsigned হিসেবে সেট করা নেই।`
-      );
+      throw new Error('ছবি আপলোড সার্ভিস সঠিকভাবে কনফিগার করা নেই।');
     }
-    throw new Error(rawMsg || 'Cloudinary-তে ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন।');
+    throw new Error('ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন।');
   }
 
   const safeUrl = sanitizeImageUrl(data.secure_url);

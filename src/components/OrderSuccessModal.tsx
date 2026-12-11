@@ -23,11 +23,6 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleWhatsAppRedirect = () => {
-    const waUrl = generateWhatsAppOrderUrl(order);
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
-  };
-
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4">
       <div
@@ -120,13 +115,15 @@ export const OrderSuccessModal: React.FC<OrderSuccessModalProps> = ({
 
         {/* Action Buttons */}
         <div className="p-5 border-t border-stone-200 bg-stone-50 space-y-2.5">
-          <button
-            onClick={handleWhatsAppRedirect}
+          <a
+            href={generateWhatsAppOrderUrl(order)}
+            target="_blank"
+            rel="noopener noreferrer"
             className="w-full py-3 px-4 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all shadow-sm flex items-center justify-center gap-2"
           >
             <MessageCircle className="w-4 h-4 fill-white" />
             <span>হোয়াটসঅ্যাপে অর্ডার আপডেট পান</span>
-          </button>
+          </a>
 
           <div className="grid grid-cols-2 gap-2">
             <button

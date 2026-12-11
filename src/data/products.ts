@@ -183,5 +183,5 @@ export const PRODUCTS: Product[] = [
   },
 ];
 
-export const WHATSAPP_NUMBER = '8801700000000';
-export const HOTLINE_NUMBER = '01700-000000';
+export const WHATSAPP_NUMBER = '8801715662561';
+export const HOTLINE_NUMBER = '01715-662561';
